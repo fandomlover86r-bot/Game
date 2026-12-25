@@ -637,7 +637,7 @@ function aerial(){if(!playing||car||dive||P.divecd>0)return;const low=enemies.fi
  const air=pos.y>(P.floor||0)+1.5;if(!low&&!air)return;if(!pay(25))return;sw=null;P.zip=null;P.divecd=6;const to=low?low.g.position.clone():V(pos.x,0,pos.z);if(low)face(to);dive={a:pos.clone(),b:to,u:0,bound:low&&low.bound>0};P.heavy=.5}
 function impact(){const before=enemies.length,m=dive.bound?1.5:1;if(dive.bound)toast('Combo: aerial break');for(const e of[...enemies])if(e.g.position.distanceTo(pos)<7){knock(e,5);hurtE(e,70*m)}for(const r of[2,5,7])ring(pos,r,0x7ff6ff);tone(70,.5,'sawtooth',.2);diveKills+=before-enemies.length;dive=null}
 /* vehicles */
-const rides=[['Car',0xe2485b,22,-6,-48,0],['Motorcycle',0x2fb4ff,27,6,-48,1],['Police car',0x2f5fbf,24,14,-66,0],['Van',0x555b66,18,-46,-56,2]].map(([name,c,max,x,z,kind])=>{const g=new THREE.Group();
+const rides=[['Car',0xe2485b,22,-6,-48,0],['Motorcycle',0x2fb4ff,27,6,-48,1],['Police car',0x2f5fbf,24,3,-66,0],['Van',0x555b66,18,-46,-56,2]].map(([name,c,max,x,z,kind])=>{const g=new THREE.Group();
  if(kind==1){box(.4,.6,2.2,c,0,.7,0,g);box(.5,.5,.6,0x10142e,0,.45,.9,g);box(.5,.5,.6,0x10142e,0,.45,-.9,g);box(1,.12,.12,0x222222,0,1.25,.7,g)}else{const tallv=kind==2?1.6:.7;box(2,.9,4,c,0,.8,0,g);box(1.8,tallv,kind==2?2.8:2,kind==2?c:0x22334f,0,1.25+tallv/2,kind==2?-.5:-.2,g);for(const s of[-1,1])for(const q of[-1.3,1.3])box(.35,.8,.8,0x0c0c10,s*1.05,.4,q,g)}
  if(name=='Police car')box(1.2,.25,.4,0xff3355,0,2.1,-.2,g);g.position.set(x,0,z);S.add(g);return{name,g,max,home:[x,z],v:0,yaw:0}});
 const blocked=(x,z)=>x<-83||x>163||z<-83||z>133||inside(x,z,1.3).length>0;
