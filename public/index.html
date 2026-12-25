@@ -53,7 +53,7 @@ for(const x of[-60,-20,20,60])for(const z of[-60,-20,20,60]){
 for(const x of[10,16,24,30])for(const z of[10,30]){box(3.5,1,2,0x8a5a34,x,.5,z);box(4,.25,2.8,x%4?0xe2485b:0x1fa58a,x,2.6,z);box(.15,2.6,.15,0x333333,x-1.7,1.3,z);box(1,.4,1,0xf5a623,x,1.2,z);solids.push({x,z,w:3.5,d:2,h:1})}
 for(const[x,z,w,d]of[[-72,-60,3,26],[-60,-72,26,3]])building(x,z,w,d,6,0x6b5548);
 const inside=(x,z,r)=>solids.filter(s=>Math.abs(x-s.x)<s.w/2+r&&Math.abs(z-s.z)<s.d/2+r);
-function slide(p,dx,dz){let hit=false;for(const[a,v]of[['x',dx],['z',dz]]){const o=p[a];p[a]=THREE.MathUtils.clamp(o+v,-83,83);if(inside(p.x,p.z,.4).some(s=>p.y<s.h-.3)){p[a]=o;hit=true}}return hit}
+function slide(p,dx,dz){let hit=false;for(const[a,v]of[['x',dx],['z',dz]]){const o=p[a];p[a]=THREE.MathUtils.clamp(o+v,-83,a=='x'?163:83);if(inside(p.x,p.z,.4).some(s=>p.y<s.h-.3)){p[a]=o;hit=true}}return hit}
 
 const cars=[],peds=[];
 for(let i=0;i<8;i++){const g=new THREE.Group(),auto=i%2;box(auto?1.6:1.9,1,auto?2.4:3.8,auto?0xf4c020:cols[i%6],0,.8,0,g);box(1.5,.7,auto?1.5:1.9,auto?0x1f7a4d:0x22334f,0,1.6,0,g);S.add(g);cars.push({g,axis:i%4<2,lane:[-40,0,40,40][i%4]+(i<4?2.3:-2.3),t:rnd(-80,80),dir:i<4?1:-1})}
@@ -87,12 +87,12 @@ function interact(){const near=o=>o&&o.position.distanceTo(pos)<4;
  if(step==3&&near(crater))next();else if(step==4&&near(sign))next()}
 const M=[
  {t:'Reach the market',at:[20,20],done:()=>Math.hypot(pos.x-20,pos.z-20)<17,go:()=>say('Control: Warden, patrol north. Neelpur has been too quiet.','Control: Explosion at Lantern Market. Follow the gold beam.')},
- {t:'Defeat the criminals',done:()=>!enemies.length,go:()=>{CRIM.forEach(c=>enemy(...c));say('Thug: The Warden! Hold him off until we find it!')}},
+ {t:'Defeat the criminals',done:()=>!enemies.some(e=>!e.crime),go:()=>{CRIM.forEach(c=>enemy(...c));say('Thug: The Warden! Hold him off until we find it!')}},
  {t:'Rescue civilians (E)',done:()=>civs.every(c=>c.safe),go:()=>{for(const[x,z]of[[9,21],[31,15],[22,33]]){const g=person(0xffffff,0x7a3b6e);g.position.set(x,0,z);g.arms.forEach(a=>a.rotation.x=Math.PI);civs.push({g,safe:false})}}},
  {t:'Investigate the blast site (E)',at:[20,19],done:()=>false,go:()=>say('Control: Civilians are clear. Check the crater.')},
  {t:'Find the symbol and study it (E)',at:[31,21],done:()=>false,go:()=>{say('Warden: This charge was shaped to dig, not to kill.');sign=new THREE.Group();sign.position.set(31,0,21);const r=new THREE.Mesh(new THREE.TorusGeometry(1.2,.18,6,24,5),new THREE.MeshBasicMaterial({color:0xff3fa4}));r.position.y=1.6;sign.add(r);box(.25,1.8,.1,0xff3fa4,0,1.6,0,sign);S.add(sign)}},
  {t:'Follow the enemy trail',done:()=>trail>=TRAIL.length,go:()=>say('Warden: A broken ring. The same paint leads out of the market.')},
- {t:'Defeat Kiln at the old foundry',at:[-60,-60],done:()=>!enemies.length,go:()=>{enemy(-60,-60,true);enemy(-55,-63);enemy(-63,-55);say('Kiln: The ring opens with the rains, Warden. You are early.')}}];
+ {t:'Defeat Kiln at the old foundry',at:[-60,-60],done:()=>!enemies.some(e=>!e.crime),go:()=>{enemy(-60,-60,true);enemy(-55,-63);enemy(-63,-55);say('Kiln: The ring opens with the rains, Warden. You are early.')}}];
 function next(){step++;gain(50);if(M[step])M[step].go();else{beacon.visible=false;document.exitPointerLock?.();playing=false;$('ov').style.display='grid';$('ov').innerHTML=`<div><h1>Mission complete</h1><p>Level ${P.lv}. Civilians rescued: 3 of 3.<br>Kiln is down, but the broken ring is still out there.</p><button onclick="location.reload()">Play again</button></div>`}}
 crater=new THREE.Group();crater.position.set(20,0,19);box(5,.1,5,0x161114,0,.06,0,crater);for(let i=0;i<9;i++)box(rnd(.3,1),rnd(.3,1),rnd(.3,1),0x4a3a34,rnd(-3,3),.3,rnd(-3,3),crater);S.add(crater);
 
@@ -131,18 +131,18 @@ function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-last)/1000
    else walk(e.g,0,0)}
   if(P.hp<=0){P.hp=P.max;pos.set(0,0,-20);for(const e of enemies){e.hp=e.max;e.g.position.copy(e.home)}say('Control: You went down. The rain has you back on your feet.')}
   if(step==5&&trail<TRAIL.length&&Math.hypot(pos.x-TRAIL[trail][0],pos.z-TRAIL[trail][1])<4){trail++;ring(pos,4,0xff3fa4)}
-  const at=step==2?civs.find(c=>!c.safe)?.g.position.toArray().filter((_,i)=>i!=1):step==5?TRAIL[trail]:M[step].at||(enemies[0]&&[enemies[0].g.position.x,enemies[0].g.position.z]);
+  const at=step==2?civs.find(c=>!c.safe)?.g.position.toArray().filter((_,i)=>i!=1):step==5?TRAIL[trail]:M[step].at||enemies.filter(e=>!e.crime).map(e=>[e.g.position.x,e.g.position.z])[0];
   if(at)beacon.position.set(at[0],20,at[1]);
   if(M[step].done())next();
-  upd(dt);
+  upd(dt);world(dt);
   lineT-=dt;if(lineT<=0){const l=lines.shift();$('dl').hidden=!l;if(l){$('dl').textContent=l;lineT=3.5}}
   for(const c of cars){c.t+=c.dir*9*dt;if(c.t>82)c.t=-82;if(c.t<-82)c.t=82;const x=c.axis?c.lane:c.t,z=c.axis?c.t:c.lane;if(Math.hypot(x-pos.x,z-pos.z)>4)c.g.position.set(x,0,z);else c.t-=c.dir*9*dt;c.g.rotation.y=c.axis?0:Math.PI/2}
-  for(const p of peds){p.g.position.z+=p.dir*1.6*dt;if(Math.abs(p.g.position.z)>75)p.dir*=-1;p.g.rotation.y=p.dir>0?0:Math.PI;walk(p.g,t*5,.5)}
+  for(const p of peds){p.g.position.z+=p.dir*(p.fear?5:1.6)*dt;if(Math.abs(p.g.position.z)>75)p.dir*=-1;p.g.rotation.y=p.dir>0?0:Math.PI;walk(p.g,t*(p.fear?14:5),p.fear?1.1:.5)}
   for(let i=fx.length;i--;){const e=fx[i];e.t-=dt;if(e.r)e.m.scale.setScalar(1+e.r*(1-e.t/.45));if(e.t<=0){S.remove(e.m);e.m.geometry.dispose();e.m.material.dispose();fx.splice(i,1)}}
   const cdt=k=>P.cd[k]>0?Math.ceil(P.cd[k])+'s':'ready';
   const h=`Health ${Math.ceil(P.hp)}${P.shield>0?' (shielded)':''}<div class="bar"><i style="width:${100*P.hp/P.max}%;background:#4fe08a"></i></div>Level ${P.lv}, XP ${P.xp}/${P.lv*80}${P.pts?', upgrades: '+P.pts:''}<div class="bar"><i style="width:${P.en}%;background:#2fb4ff"></i></div>Energy ${Math.floor(P.en)}<br>Rain ${cdt('r')}, burst ${cdt('u')}`;
   if(h!=hud)$('st').innerHTML=hud=h;
-  if(M[step]){const n=step==2?` ${civs.filter(c=>c.safe).length}/3`:step==5?` ${trail}/4`:step==1||step==6?` (${enemies.length} left)`:'';$('ob').textContent=M[step].t+n}}
+  if(M[step]){const n=step==2?` ${civs.filter(c=>c.safe).length}/3`:step==5?` ${trail}/4`:step==1||step==6?` (${enemies.filter(e=>!e.crime).length} left)`:'';$('ob').textContent=M[step].t+n}}
  const look=pos.clone().add(V(0,1.8,0));let dist=8,c;
  do{c=look.clone().add(V(-Math.sin(camYaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(camYaw)*Math.cos(pitch)).multiplyScalar(dist));dist-=.5}while(dist>1.5&&inside(c.x,c.z,.3).some(b=>c.y<b.h));
  c.y=Math.max(c.y,.5);cam.position.copy(c);cam.lookAt(look);R.render(S,cam)}
@@ -242,4 +242,62 @@ function upd(dt){P.rest-=dt;P.kick-=dt;P.heavy-=dt;
  const e=pick(30);mark.visible=!!e;$('tg').hidden=!e;
  if(e){mark.position.copy(e.g.position).y+=e.boss?5.4:3;mark.rotation.y+=4*dt;$('tg').innerHTML=`${e.boss?'Kiln':'Thug'} ${Math.ceil(e.hp)}/${e.max}<div class="bar"><i style="width:${100*e.hp/e.max}%;background:#ff3355"></i></div>`}
  ABIL.forEach(([name,cost],i)=>{const b=ab.children[i],c=P.cd['a'+(i+1)],txt=`${name}<small>${c>0?Math.ceil(c)+'s':i==2&&P.shield>0?'on':cost+' en'}</small>`;if(b.dataset.h!=txt)b.innerHTML=b.dataset.h=txt;b.classList.toggle('off',c>0||P.en<cost)})}
+</script><style>#map{position:fixed;right:12px;top:92px;width:140px;height:140px;border:2px solid #ffb22e;background:#10142ee0;z-index:3}
+#map.big{left:50%;top:50%;right:auto;transform:translate(-50%,-50%);width:min(90vw,82vh);height:min(90vw,82vh)}
+.touch #map{width:96px;height:96px;top:70px}.touch #map.big{width:80vmin;height:80vmin;top:50%}
+#ev{position:fixed;left:12px;top:140px;max-width:220px;z-index:1}#snd{position:fixed;left:12px;bottom:150px;z-index:3;font-size:15px;margin:0;padding:4px 10px}#help{display:none}</style>
+<canvas id="map" width="400" height="400"></canvas><div class="p" id="ev" hidden></div><button id="snd">Sound on</button>
+<script>
+/* east section: Riverside */
+box(82,1,170,0x4f6b46,126,-.5,0,S,false);
+for(const x of[120,160])box(10,.04,170,0x33323f,x,.02,0,S,false);
+for(const z of[-80,-40,0,40,80])box(80,.05,10,0x33323f,125,.02,z,S,false);
+for(const x of[100,140])for(const z of[-60,-20,20,60]){if(x==100&&z==20){for(let i=0;i<8;i++){const a=x+rnd(-12,12),b=z+rnd(-12,12);box(.5,2,.5,0x6b4a2a,a,1,b);box(2.6,2,2.6,0x2f8f4e,a,3,b)}continue}
+ for(const a of[-7,7])building(x+a,z+(a>0?5:-5),10,12,Math.floor(rnd(5,13)),cols[Math.random()*6|0])}
+building(20,-70,14,8,5,0x2f5fbf);box(6,1,.3,0xffffff,20,4,-65.8);
+const police=[];for(let i=0;i<4;i++){const g=person(0x2f5fbf,0x14204a);box(.5,.16,.5,0x14204a,0,2.25,0,g);g.position.set(12+i*5,0,-63);police.push({g,home:g.position.clone(),cd:0})}
+const marker=(c,x,y,z)=>{const m=new THREE.Mesh(new THREE.OctahedronGeometry(.6),new THREE.MeshBasicMaterial({color:c}));m.position.set(x,y,z);S.add(m);return m};
+const roofs=solids.filter(s=>s.h>5);
+const sparks=[...Array(12)].map((_,i)=>{if(i<8){const s=roofs[(i*11+3)%roofs.length];return marker(0x7ff6ff,s.x,s.h+1,s.z)}const[x,z]=[[100,20],[-20,40],[60,-40],[160,60]][i-8];return marker(0x7ff6ff,x,1.2,z)});
+let got=0,solved=0,ev=null,evT=12;
+const SPOTS=[[0,40],[-40,20],[40,-20],[80,40],[120,0],[-40,-40],[40,60],[120,-40],[160,20]];
+const KINDS=[['Street robbery',2],['Gang encounter',4],['Civilian rescue',3],['Criminal hideout',5],['Enemy ambush',3]];
+const SIDE=[{n:'Stranded courier',at:[-40,45],go:[120,40],k:3},{n:'Police call: hideout',at:[20,-61],go:[-40,-60],k:5},{n:'Riverside watch',at:[100,6],go:[140,0],k:4}].map(s=>{const g=person(0xffd23f,0x5a2a6a);g.position.set(s.at[0],0,s.at[1]);return{...s,g,m:marker(0xffd23f,s.at[0],3.4,s.at[1]),done:false,active:false}});
+function crime(name,n,x,z,side){const list=[];for(let i=0;i<n;i++){enemy(x+Math.cos(i*2.4)*3,z+Math.sin(i*2.4)*3);const e=enemies[enemies.length-1];e.crime=true;list.push(e)}
+ let victim=null;if(name!='Enemy ambush'&&name!='Criminal hideout'){victim=person(0xffffff,0x7a3b6e);victim.position.set(x,0,z);victim.arms.forEach(a=>a.rotation.x=Math.PI)}
+ ev={name,x,z,list,victim,side};say(`${side?'Mission':'Alert'}: ${name}. Check the red mark on your map.`)}
+M.push({t:'Patrol Neelpur: help people and find sparks',done:()=>false,go(){playing=false;document.exitPointerLock?.();const o=$('ov');o.style.display='grid';o.innerHTML='<div><h1>Chapter 1 complete</h1><p>Kiln is down. The city is still yours to patrol.</p><button id="keep">Keep exploring</button></div>';$('keep').onclick=()=>{o.style.display='none';playing=true}}});
+const oldUse=interact;interact=()=>{const near=(o,r=4)=>o.position.distanceTo(pos)<r,s=SIDE.find(s=>!s.done&&!s.active&&near(s.g));
+ if(s){if(ev&&!ev.side){for(const e of ev.list){S.remove(e.g);const i=enemies.indexOf(e);if(i>=0)enemies.splice(i,1)}if(ev.victim)S.remove(ev.victim);ev=null}if(!ev){s.active=true;crime(s.n,s.k,...s.go,s)}return}oldUse()};
+const hemi=S.children.find(o=>o.isHemisphereLight),day=new THREE.Color(0x8fbfe8),night=new THREE.Color(0x0c1030),dusk=new THREE.Color(0x6d6aa8);
+const rn=new THREE.BufferGeometry(),arr=new Float32Array(1500);for(let i=0;i<1500;i+=3){arr[i]=rnd(-30,30);arr[i+1]=rnd(0,25);arr[i+2]=rnd(-30,30)}rn.setAttribute('position',new THREE.BufferAttribute(arr,3));
+const rain=new THREE.Points(rn,new THREE.PointsMaterial({color:0xbfe6ff,size:.12}));S.add(rain);
+let clock=30,ac=null,vol,horn=5,mute=false;
+function tone(f,d,type,g){if(!ac||mute)return;const o=ac.createOscillator(),a=ac.createGain();o.type=type;o.frequency.value=f;a.gain.setValueAtTime(g,ac.currentTime);a.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+addEventListener('pointerup',()=>{if(ac){ac.resume();return}const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ const src=ac.createBufferSource(),f=ac.createBiquadFilter();vol=ac.createGain();src.buffer=b;src.loop=true;f.frequency.value=900;vol.gain.value=.02;src.connect(f).connect(vol).connect(ac.destination);src.start()});
+$('snd').onclick=()=>{mute=!mute;$('snd').textContent=mute?'Sound off':'Sound on'};
+const map=$('map'),mc=map.getContext('2d');map.onclick=()=>map.classList.toggle('big');addEventListener('keydown',e=>{if(e.code=='KeyM')map.classList.toggle('big')});
+function draw(){const k=1.55,X=x=>(163-x)*k+10,Y=z=>200-z*k*1.3,dot=(x,z,c,r=6)=>{mc.fillStyle=c;mc.beginPath();mc.arc(X(x),Y(z),r,0,7);mc.fill()};
+ mc.clearRect(0,0,400,400);mc.fillStyle='#555a80';for(const s of solids)mc.fillRect(X(s.x+s.w/2),Y(s.z+s.d/2),s.w*k,s.d*k*1.3);
+ dot(20,-70,'#4a8dff',9);for(const s of SIDE)if(!s.done)dot(...s.at,'#ffd23f');for(const s of sparks)if(s.visible&&s.position.distanceTo(pos)<35)dot(s.position.x,s.position.z,'#7ff6ff',4);
+ if(ev)dot(ev.x,ev.z,'#ff3355',9);if(beacon.visible)dot(beacon.position.x,beacon.position.z,'#ffb22e',9);
+ mc.save();mc.translate(X(pos.x),Y(pos.z));mc.rotate(-P.yaw);mc.fillStyle='#fff';mc.beginPath();mc.moveTo(0,-13);mc.lineTo(8,9);mc.lineTo(-8,9);mc.fill();mc.restore()}
+const touch=document.body.classList.contains('touch');if(touch)R.setPixelRatio(1);
+let mapT=0;
+function world(dt){clock+=dt;const sunny=Math.sin(clock/240*Math.PI*2)*.5+.5,wet=clock%150>100;
+ S.background.copy(night).lerp(sunny>.5?day:dusk,Math.min(1,sunny*1.6));S.fog.color.copy(S.background);hemi.intensity=.35+.45*sunny;sun.intensity=.15+.7*sunny;
+ rain.visible=wet;rain.position.set(pos.x,0,pos.z);if(wet){for(let i=1;i<1500;i+=3){arr[i]-=30*dt;if(arr[i]<0)arr[i]=25}rn.attributes.position.needsUpdate=true}
+ if(vol)vol.gain.value=mute?0:wet?.07:.015;horn-=dt;if(horn<0){horn=rnd(4,11);tone(rnd(300,420),.25,'square',.03);if(wet&&Math.random()<.3)tone(55,1.5,'sawtooth',.12)}
+ beacon.visible=step<M.length-1;
+ for(const p of peds){const near=enemies.find(e=>e.g.position.distanceTo(p.g.position)<14);p.fear=!!near;if(near)p.dir=p.g.position.z>near.g.position.z?1:-1;p.g.visible=p.g.position.distanceTo(pos)<90}
+ for(const c of cars)c.g.visible=c.g.position.distanceTo(pos)<100;
+ for(const c of police){const e=enemies.find(e=>e.g.position.distanceTo(c.home)<22),to=(e?e.g.position:c.home).clone().sub(c.g.position),l=to.length();c.cd-=dt;
+  if(l>(e?2:.3)){c.g.position.addScaledVector(to,3*dt/l);c.g.rotation.y=Math.atan2(to.x,to.z);walk(c.g,t*8,.6)}else if(e&&e.crime&&c.cd<0){c.cd=1.5;e.hp=Math.max(1,e.hp-6)}}
+ evT-=dt;if(!ev&&evT<0&&step!=1&&step!=6){const[name,n]=KINDS[Math.random()*5|0],far=SPOTS.filter(s=>Math.hypot(s[0]-pos.x,s[1]-pos.z)>30);crime(name,n,...far[Math.random()*far.length|0])}
+ if(ev&&!ev.list.some(e=>enemies.includes(e))){gain(ev.side?150:60);solved++;say(`${ev.name} resolved. ${ev.side?'+150':'+60'} XP.`);if(ev.side){ev.side.done=true;ev.side.m.visible=false;if(SIDE.every(s=>s.done)){P.pts+=2;say('All side missions done. Two bonus upgrades.')}}if(ev.victim)S.remove(ev.victim);ev=null;evT=25}
+ for(const s of sparks){if(!s.visible)continue;s.rotation.y+=2*dt;if(s.position.distanceTo(pos.clone().add(V(0,1,0)))<2){s.visible=false;got++;gain(40);tone(880,.4,'triangle',.15);if(got%3==0)P.pts++;say(`Storm spark ${got}/12.${got%3==0?' Upgrade unlocked.':''}`)}}
+ const s=SIDE.find(s=>!s.done&&!s.active&&s.g.position.distanceTo(pos)<4);for(const q of SIDE)q.m.rotation.y+=2*dt;
+ const text=s?`${s.n}: press ${touch?'Use':'E'} to help`:ev?`${ev.name} (${ev.list.filter(e=>enemies.includes(e)).length} left)`:`Sparks ${got}/12, crimes stopped ${solved}`;$('ev').hidden=false;if($('ev').textContent!=text)$('ev').textContent=text;
+ mapT-=dt;if(mapT<0){mapT=.1;draw()}}
 </script></body></html>
