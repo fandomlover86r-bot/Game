@@ -14,7 +14,7 @@ h1{font:64px Bangers,Impact;letter-spacing:2px;margin:0;color:#ffb22e;text-shado
 button{font:26px Bangers,Impact;background:#ffb22e;border:3px solid #000;padding:8px 28px;cursor:pointer;margin-top:14px}
 </style></head><body>
 <div class="p" id="st"></div><div class="p" id="ob"></div><div class="p" id="dl" hidden></div>
-<div class="p" id="help">WASD move, mouse look, Space jump/climb walls, Shift sprint<br>LMB strike, RMB lightning, E interact, F dodge<br>1 rain burst, 2 wind shield, Q cloudburst · Z/X/C upgrade · Esc frees mouse</div>
+<div class="p" id="help">WASD move, mouse look, Space jump/climb walls, Shift sprint<br>LMB strike, RMB lightning, E interact, F dodge<br>R heavy, T target, 1-4 powers, G rain, Q cloudburst · Z/X/C upgrade · Esc frees mouse</div>
 <div id="ov"><div><h1>Monsoon Warden</h1><p>Chapter 1: The Market Incident</p><button id="go">Start patrol</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -102,7 +102,7 @@ $('go').onclick=()=>{$('ov').style.display='none';playing=true;lock();M[0].go()}
 function lock(){try{const r=R.domElement.requestPointerLock();if(r)r.catch(()=>{})}catch(e){}}
 onkeydown=e=>{const k=e.code;if(k=='Space')e.preventDefault();keys[k]=true;if(!playing||e.repeat)return;
  if(k=='KeyE')interact();if(k=='KeyF'&&ready('f',.8))P.dodge=.25;
- if(k=='Digit1'&&ready('r',7))area(9,30,0x66aaff);if(k=='Digit2'&&ready('s',12)){P.shield=4;ring(pos,3,0xffffff)}
+ if(/^Digit[1-4]$/.test(k))cast(+k[5]);if(k=='KeyG'&&ready('r',7))area(9,30,0x66aaff);if(k=='KeyR')heavy();if(k=='KeyT')cycle();
  if(k=='KeyQ'&&ready('u',30)){area(18,120,0x7ff6ff);area(12,0,0xffffff)}
  if(P.pts&&['KeyZ','KeyX','KeyC'].includes(k)){P.pts--;if(k=='KeyZ')P.dmg+=.2;else if(k=='KeyX'){P.max+=25;P.hp=P.max}else cool*=.85}};
 onkeyup=e=>keys[e.code]=false;onblur=()=>{for(const k in keys)keys[k]=false};
@@ -113,7 +113,7 @@ onmousemove=e=>{if(document.pointerLockElement||e.buttons){camYaw-=e.movementX*.
 /* ---------- loop ---------- */
 let last=0,t=0,hud='';
 function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-last)/1000||0,.05);last=now;
- if(playing){t+=dt;for(const k in P.cd)P.cd[k]-=dt;P.shield-=dt;P.dodge-=dt;P.swing-=dt;P.hurt+=dt;
+ if(playing){t+=dt;for(const k in P.cd)P.cd[k]-=dt;P.dodge-=dt;P.swing-=dt;P.hurt+=dt;
   const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),mv=V(Math.sin(camYaw)*f-Math.cos(camYaw)*s,0,Math.cos(camYaw)*f+Math.sin(camYaw)*s);
   const moving=mv.lengthSq()>0;if(moving){mv.normalize();P.yaw=Math.atan2(mv.x,mv.z)}else if(P.swing>0||document.pointerLockElement)P.yaw=camYaw;
   const sp=P.dodge>0?28:keys.ShiftLeft?14:7,d=P.dodge>0&&!moving?fwd():mv;
@@ -125,7 +125,7 @@ function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-last)/1000
   if(P.hurt>5)P.hp=Math.min(P.max,P.hp+6*dt);
   for(const e of enemies){const p=e.g.position,to=pos.clone().sub(p),dist=Math.hypot(to.x,to.z),reach=e.boss?3.2:1.8;e.cd-=dt;e.stun-=dt;e.bar.scale.x=.9*e.hp/e.max;
    if(e.stun>0)continue;const chase=dist<24;e.g.rotation.y=Math.atan2(to.x,to.z);
-   if(e.wind>0){e.wind-=dt;e.g.arms[1].rotation.x=-2.4;if(e.wind<=0&&dist<reach+.6&&Math.abs(to.y)<2&&P.dodge<=0&&P.shield<=0){P.hp-=e.boss?20:7;P.hurt=0}}
+   if(e.wind>0){e.wind-=dt;e.g.arms[1].rotation.x=-2.4;if(e.wind<=0&&dist<reach+.6&&Math.abs(to.y)<2&&P.dodge<=0){P.hp-=(e.boss?20:7)*(P.shield>0?.25:1);P.hurt=0}}
    else if(chase&&dist>reach){const v=(e.boss?4.5:3.8)*dt/dist;slide(p,to.x*v,to.z*v);walk(e.g,t*8,.7)}
    else if(chase&&e.cd<=0){e.wind=e.boss?.7:.45;e.cd=e.boss?1.7:1.6;if(e.boss)ring(p,reach,0xff5a1f)}
    else walk(e.g,0,0)}
@@ -134,12 +134,13 @@ function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-last)/1000
   const at=step==2?civs.find(c=>!c.safe)?.g.position.toArray().filter((_,i)=>i!=1):step==5?TRAIL[trail]:M[step].at||(enemies[0]&&[enemies[0].g.position.x,enemies[0].g.position.z]);
   if(at)beacon.position.set(at[0],20,at[1]);
   if(M[step].done())next();
+  upd(dt);
   lineT-=dt;if(lineT<=0){const l=lines.shift();$('dl').hidden=!l;if(l){$('dl').textContent=l;lineT=3.5}}
   for(const c of cars){c.t+=c.dir*9*dt;if(c.t>82)c.t=-82;if(c.t<-82)c.t=82;const x=c.axis?c.lane:c.t,z=c.axis?c.t:c.lane;if(Math.hypot(x-pos.x,z-pos.z)>4)c.g.position.set(x,0,z);else c.t-=c.dir*9*dt;c.g.rotation.y=c.axis?0:Math.PI/2}
   for(const p of peds){p.g.position.z+=p.dir*1.6*dt;if(Math.abs(p.g.position.z)>75)p.dir*=-1;p.g.rotation.y=p.dir>0?0:Math.PI;walk(p.g,t*5,.5)}
   for(let i=fx.length;i--;){const e=fx[i];e.t-=dt;if(e.r)e.m.scale.setScalar(1+e.r*(1-e.t/.45));if(e.t<=0){S.remove(e.m);e.m.geometry.dispose();e.m.material.dispose();fx.splice(i,1)}}
   const cdt=k=>P.cd[k]>0?Math.ceil(P.cd[k])+'s':'ready';
-  const h=`Health ${Math.ceil(P.hp)}${P.shield>0?' (shielded)':''}<div class="bar"><i style="width:${100*P.hp/P.max}%;background:#4fe08a"></i></div>Level ${P.lv}, XP ${P.xp}/${P.lv*80}${P.pts?', upgrades: '+P.pts:''}<br>Rain ${cdt('r')}, shield ${cdt('s')}, ultimate ${cdt('u')}`;
+  const h=`Health ${Math.ceil(P.hp)}${P.shield>0?' (shielded)':''}<div class="bar"><i style="width:${100*P.hp/P.max}%;background:#4fe08a"></i></div>Level ${P.lv}, XP ${P.xp}/${P.lv*80}${P.pts?', upgrades: '+P.pts:''}<div class="bar"><i style="width:${P.en}%;background:#2fb4ff"></i></div>Energy ${Math.floor(P.en)}<br>Rain ${cdt('r')}, burst ${cdt('u')}`;
   if(h!=hud)$('st').innerHTML=hud=h;
   if(M[step]){const n=step==2?` ${civs.filter(c=>c.safe).length}/3`:step==5?` ${trail}/4`:step==1||step==6?` (${enemies.length} left)`:'';$('ob').textContent=M[step].t+n}}
  const look=pos.clone().add(V(0,1.8,0));let dist=8,c;
@@ -151,7 +152,7 @@ requestAnimationFrame(tick);
 .touch #tl{display:block;position:fixed;inset:0}
 .touch #stick{display:block;position:fixed;left:max(20px,env(safe-area-inset-left));bottom:20px;width:120px;height:120px;border-radius:50%;border:3px solid #ffb22e;background:#1b225080}
 #knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffb22e}
-.touch #tc{display:grid;grid-template-columns:repeat(3,58px);gap:8px;position:fixed;right:max(12px,env(safe-area-inset-right));bottom:14px}
+.touch #tc{display:grid;grid-template-columns:repeat(4,58px);gap:8px;position:fixed;right:max(12px,env(safe-area-inset-right));bottom:14px}
 #tc button{margin:0;padding:0;width:58px;height:52px;font-size:17px;touch-action:none}
 #tc .up{display:none;background:#4fe08a}#tc.pts .up{display:block}
 .touch #help{display:none}.touch .p{font-size:11px;padding:5px 8px}
@@ -162,9 +163,9 @@ requestAnimationFrame(tick);
 </style>
 <div id="tl"></div><div id="stick"><div id="knob"></div></div>
 <div id="tc"><button class="up" data-k="KeyZ">Power</button><button class="up" data-k="KeyX">Health</button><button class="up" data-k="KeyC">Speed</button>
-<button data-k="Digit1">Rain</button><button data-k="Digit2">Shield</button><button data-k="KeyQ">Burst</button>
+<button data-k="KeyG">Rain</button><button data-k="KeyT">Aim</button><button data-k="KeyQ">Burst</button>
 <button data-k="KeyE">Use</button><button data-k="KeyF">Dodge</button><button data-k="lash">Bolt</button>
-<button data-k="sprint">Run</button><button data-k="Space">Jump</button><button data-k="strike">Hit</button></div>
+<button data-k="KeyR">Heavy</button><button data-k="sprint">Run</button><button data-k="Space">Jump</button><button data-k="strike">Hit</button></div>
 <script>
 if(matchMedia('(pointer:coarse)').matches||'ontouchstart' in window){
 document.body.classList.add('touch');
@@ -192,4 +193,53 @@ document.addEventListener('touchmove',stop,{passive:false});
 oncontextmenu=stop;
 setInterval(()=>$('tc').classList.toggle('pts',P.pts>0),300);
 }
+</script><style>
+#ab{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
+#ab button{margin:0;width:62px;height:52px;padding:0;background:#0b0f26;color:#6fd6ff;border:2px solid #2fb4ff;font-size:16px}
+#ab button.off{opacity:.4}#ab small{display:block;font:11px Rubik;color:#fff}
+#tg{position:fixed;left:50%;top:12px;transform:translateX(-50%);width:190px;z-index:1}
+#help{bottom:auto;top:150px}#dl{bottom:80px}
+.touch #ab{left:auto;transform:none;right:12px;bottom:194px}.touch #dl{top:64px;bottom:auto}
+</style><div id="ab"></div><div class="p" id="tg" hidden></div>
+<script>
+P.en=100;P.rest=0;let lock_=null,lastHit=0;const dying=[],ABIL=[['Coil',25,5],['Swarm',35,8],['Shield',10,2],['Grip',20,3]];
+const glow=c=>new THREE.MeshBasicMaterial({color:c});
+function bolt(pts,c,life,w=.08){const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),pts.length*3,w,5),glow(c));S.add(m);fx.push({m,t:life})}
+function zig(a,b,c,life){bolt([...Array(9)].map((_,i)=>a.clone().lerp(b,i/8).add(V(i%8?rnd(-.5,.5):0,i%8?rnd(-.5,.5):0,i%8?rnd(-.5,.5):0))),c,life)}
+const chest=o=>o.position.clone().add(V(0,1.4,0));
+function pick(range){if(lock_&&enemies.includes(lock_)&&lock_.g.position.distanceTo(pos)<range)return lock_;let best,s=1e9;const f=V(Math.sin(camYaw),0,Math.cos(camYaw));
+ for(const e of enemies){const d=e.g.position.clone().sub(pos),l=d.length(),v=l*(2-d.normalize().dot(f));if(l<range&&v<s){s=v;best=e}}return best}
+function cycle(){const n=enemies.filter(e=>e.g.position.distanceTo(pos)<30);lock_=n[(n.indexOf(lock_)+1)%n.length]||null}
+const face=o=>{P.yaw=Math.atan2(o.x-pos.x,o.z-pos.z);P.g.rotation.y=P.yaw};
+function shove(e,x,z,time){e.kx=x/time;e.kz=z/time;e.kt=time}
+function knock(e,n){const d=e.g.position.clone().sub(pos).setY(0).normalize().multiplyScalar(e.boss?n/3:n);shove(e,d.x,d.z,.2)}
+hurtE=(e,n)=>{if(!enemies.includes(e))return;e.hp-=n*P.dmg;if(!e.boss||n>=40){e.stun=Math.max(e.stun,.35);e.wind=0}ring(e.g.position,.6,0xffffff);
+ if(e.hp<=0){enemies.splice(enemies.indexOf(e),1);e.bar.visible=false;dying.push({g:e.g,t:.7});gain(e.boss?200:40)}};
+function melee(range,n,push){const e=pick(range+2);if(e)face(e.g.position);const f=fwd();for(const e of[...enemies]){const d=e.g.position.clone().sub(pos);if(d.length()<range+(e.boss?1:0)&&d.normalize().dot(f)>.2){knock(e,push);hurtE(e,n)}}}
+strike=()=>{if(!ready('m',.3))return;P.combo=t-lastHit<1?(P.combo+1)%3:0;lastHit=t;if(P.combo==2){P.kick=.3;melee(3.2,28,3)}else{P.swing=.25;melee(2.8,14,.5)}};
+function heavy(){if(!playing||!ready('h',1.2))return;P.heavy=.4;melee(3.6,48,5);ring(pos,3.5,0x2fb4ff)}
+function cast(n){const k='a'+n,[name,cost,cd]=ABIL[n-1];if(!playing)return;
+ if(n==3&&P.shield>0){P.shield=0;return}
+ if(P.cd[k]>0||P.en<cost)return;
+ if(n==1){const e=pick(20);if(!e)return;face(e.g.position);zig(chest(P.g),chest(e.g),0x7ff6ff,.3);const hold=e.boss?2:4;hurtE(e,10);e.stun=hold;e.wind=0;e.kt=0;
+  if(enemies.includes(e)){const s=e.g.scale.x;bolt([...Array(40)].map((_,i)=>e.g.position.clone().add(V(Math.cos(i*.8)*.8*s,.2+i*.05*s,Math.sin(i*.8)*.8*s))),0x2fb4ff,hold)}}
+ if(n==2){const near=enemies.filter(e=>e.g.position.distanceTo(pos)<16).slice(0,5);if(!near.length)return;for(const e of near){for(let i=0;i<3;i++)zig(chest(P.g),chest(e.g),i?0x2fb4ff:0xffffff,.35);hurtE(e,26)}}
+ if(n==3)P.shield=1;
+ if(n==4){const e=pick(22);if(e){face(e.g.position);zig(chest(P.g),chest(e.g),0x2fb4ff,.35);const to=pos.clone().add(fwd().multiplyScalar(2.4)).sub(e.g.position),m=e.boss?.4:1;e.stun=.8;e.wind=0;shove(e,to.x*m,to.z*m,.3)}
+  else{P.yaw=camYaw;const f=fwd();let best,bd=32;for(const s of solids){if(s.h<2||s.h<pos.y+1)continue;const x=THREE.MathUtils.clamp(pos.x,s.x-s.w/2+1.2,s.x+s.w/2-1.2),z=THREE.MathUtils.clamp(pos.z,s.z-s.d/2+1.2,s.z+s.d/2-1.2),d=V(x-pos.x,0,z-pos.z),l=d.length();if(l<bd&&d.normalize().dot(f)>.7){bd=l;best=V(x,s.h+.1,z)}}
+   if(!best)return;zig(chest(P.g),best,0x2fb4ff,.5);P.zip={a:pos.clone(),b:best,u:0}}}
+ P.cd[k]=cd*cool;P.en-=cost;P.rest=1.5}
+const shield=new THREE.Group();for(let i=0;i<3;i++){const m=new THREE.Mesh(new THREE.TorusGeometry(1.3,.05,5,14),glow(i?0x2fb4ff:0xffffff));m.rotation.set(i*1.05,i*.7,0);shield.add(m)}shield.position.y=1.2;P.g.add(shield);
+const mark=new THREE.Mesh(new THREE.TorusGeometry(.45,.08,4,4),glow(0x2fb4ff));S.add(mark);
+const ab=$('ab');ABIL.forEach((a,i)=>{const b=document.createElement('button');b.onpointerdown=e=>{e.preventDefault();cast(i+1)};ab.append(b)});
+function upd(dt){P.rest-=dt;P.kick-=dt;P.heavy-=dt;
+ if(P.shield>0){P.en-=10*dt;P.rest=1.5;if(P.en<=0){P.en=0;P.shield=0}}else if(P.rest<=0)P.en=Math.min(100,P.en+12*dt);
+ shield.visible=P.shield>0;shield.rotation.y+=7*dt;shield.rotation.x+=3*dt;shield.scale.setScalar(rnd(.95,1.08));
+ if(P.kick>0)P.g.legs[1].rotation.x=-1.7;if(P.heavy>0)P.g.arms[0].rotation.x=P.g.arms[1].rotation.x=P.heavy>.2?-3:-1;
+ if(P.zip){const z=P.zip;z.u=Math.min(1,z.u+dt*1.8);pos.lerpVectors(z.a,z.b,z.u);pos.y+=Math.sin(z.u*Math.PI)*3;P.vy=0;if(z.u==1)P.zip=null}
+ for(const e of enemies){if(e.kt>0){e.kt-=dt;slide(e.g.position,e.kx*dt,e.kz*dt)}e.g.rotation.x=e.stun>0?-.25:0}
+ for(let i=dying.length;i--;){const d=dying[i];d.t-=dt;d.g.rotation.x=-Math.min(1.5,(.7-d.t)*4);if(d.t<=0){S.remove(d.g);dying.splice(i,1)}}
+ const e=pick(30);mark.visible=!!e;$('tg').hidden=!e;
+ if(e){mark.position.copy(e.g.position).y+=e.boss?5.4:3;mark.rotation.y+=4*dt;$('tg').innerHTML=`${e.boss?'Kiln':'Thug'} ${Math.ceil(e.hp)}/${e.max}<div class="bar"><i style="width:${100*e.hp/e.max}%;background:#ff3355"></i></div>`}
+ ABIL.forEach(([name,cost],i)=>{const b=ab.children[i],c=P.cd['a'+(i+1)],txt=`${name}<small>${c>0?Math.ceil(c)+'s':i==2&&P.shield>0?'on':cost+' en'}</small>`;if(b.dataset.h!=txt)b.innerHTML=b.dataset.h=txt;b.classList.toggle('off',c>0||P.en<cost)})}
 </script></body></html>
