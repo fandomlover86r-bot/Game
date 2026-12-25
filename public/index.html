@@ -53,7 +53,7 @@ for(const x of[-60,-20,20,60])for(const z of[-60,-20,20,60]){
 for(const x of[10,16,24,30])for(const z of[10,30]){box(3.5,1,2,0x8a5a34,x,.5,z);box(4,.25,2.8,x%4?0xe2485b:0x1fa58a,x,2.6,z);box(.15,2.6,.15,0x333333,x-1.7,1.3,z);box(1,.4,1,0xf5a623,x,1.2,z);solids.push({x,z,w:3.5,d:2,h:1})}
 for(const[x,z,w,d]of[[-72,-60,3,26],[-60,-72,26,3]])building(x,z,w,d,6,0x6b5548);
 const inside=(x,z,r)=>solids.filter(s=>Math.abs(x-s.x)<s.w/2+r&&Math.abs(z-s.z)<s.d/2+r);
-function slide(p,dx,dz){let hit=false;for(const[a,v]of[['x',dx],['z',dz]]){const o=p[a];p[a]=THREE.MathUtils.clamp(o+v,-83,a=='x'?163:83);if(inside(p.x,p.z,.4).some(s=>p.y<s.h-.3)){p[a]=o;hit=true}}return hit}
+function slide(p,dx,dz){let hit=false;for(const[a,v]of[['x',dx],['z',dz]]){const o=p[a];p[a]=THREE.MathUtils.clamp(o+v,-83,a=='x'?163:133);if(inside(p.x,p.z,.4).some(s=>p.y<s.h-.3)){p[a]=o;hit=true}}return hit}
 
 const cars=[],peds=[];
 for(let i=0;i<8;i++){const g=new THREE.Group(),auto=i%2;box(auto?1.6:1.9,1,auto?2.4:3.8,auto?0xf4c020:cols[i%6],0,.8,0,g);box(1.5,.7,auto?1.5:1.9,auto?0x1f7a4d:0x22334f,0,1.6,0,g);S.add(g);cars.push({g,axis:i%4<2,lane:[-40,0,40,40][i%4]+(i<4?2.3:-2.3),t:rnd(-80,80),dir:i<4?1:-1})}
@@ -129,7 +129,7 @@ function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-last)/1000
    else if(chase&&dist>reach){const v=(e.boss?4.5:3.8)*dt/dist;slide(p,to.x*v,to.z*v);walk(e.g,t*8,.7)}
    else if(chase&&e.cd<=0){e.wind=e.boss?.7:.45;e.cd=e.boss?1.7:1.6;if(e.boss)ring(p,reach,0xff5a1f)}
    else walk(e.g,0,0)}
-  if(P.hp<=0){P.hp=P.max;pos.set(0,0,-20);for(const e of enemies){e.hp=e.max;e.g.position.copy(e.home)}say('Control: You went down. The rain has you back on your feet.')}
+  if(P.hp<=0){P.hp=P.max;pos.set(...(camp?[camp.m.at[0],0,camp.m.at[1]]:[0,0,-20]));for(const e of enemies){e.hp=e.max;e.g.position.copy(e.home)}say('Control: You went down. The rain has you back on your feet.')}
   if(step==5&&trail<TRAIL.length&&Math.hypot(pos.x-TRAIL[trail][0],pos.z-TRAIL[trail][1])<4){trail++;ring(pos,4,0xff3fa4)}
   const at=step==2?civs.find(c=>!c.safe)?.g.position.toArray().filter((_,i)=>i!=1):step==5?TRAIL[trail]:M[step].at||enemies.filter(e=>!e.crime).map(e=>[e.g.position.x,e.g.position.z])[0];
   if(at)beacon.position.set(at[0],20,at[1]);
@@ -145,7 +145,7 @@ function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-last)/1000
   if(M[step]){const n=step==2?` ${civs.filter(c=>c.safe).length}/3`:step==5?` ${trail}/4`:step==1||step==6?` (${enemies.filter(e=>!e.crime).length} left)`:'';$('ob').textContent=M[step].t+n}}
  const look=pos.clone().add(V(0,1.8,0));let dist=8,c;
  do{c=look.clone().add(V(-Math.sin(camYaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(camYaw)*Math.cos(pitch)).multiplyScalar(dist));dist-=.5}while(dist>1.5&&inside(c.x,c.z,.3).some(b=>c.y<b.h));
- c.y=Math.max(c.y,.5);cam.position.copy(c);cam.lookAt(look);R.render(S,cam)}
+ c.y=Math.max(c.y,.5);cam.position.copy(c);cam.lookAt(look);if(window.cine)window.cine(now);R.render(S,cam)}
 requestAnimationFrame(tick);
 </script><style id="mw-touch">
 #tl,#tc,#stick{display:none;touch-action:none}
@@ -240,7 +240,7 @@ function upd(dt){P.rest-=dt;P.kick-=dt;P.heavy-=dt;
  for(const e of enemies){if(e.kt>0){e.kt-=dt;slide(e.g.position,e.kx*dt,e.kz*dt)}e.g.rotation.x=e.stun>0?-.25:0}
  for(let i=dying.length;i--;){const d=dying[i];d.t-=dt;d.g.rotation.x=-Math.min(1.5,(.7-d.t)*4);if(d.t<=0){S.remove(d.g);dying.splice(i,1)}}
  const e=pick(30);mark.visible=!!e;$('tg').hidden=!e;
- if(e){mark.position.copy(e.g.position).y+=e.boss?5.4:3;mark.rotation.y+=4*dt;$('tg').innerHTML=`${e.boss?'Kiln':'Thug'} ${Math.ceil(e.hp)}/${e.max}<div class="bar"><i style="width:${100*e.hp/e.max}%;background:#ff3355"></i></div>`}
+ if(e){mark.position.copy(e.g.position).y+=e.boss?5.4:3;mark.rotation.y+=4*dt;$('tg').innerHTML=`${e.name||(e.boss?'Kiln':'Thug')} ${Math.ceil(e.hp)}/${e.max}<div class="bar"><i style="width:${100*e.hp/e.max}%;background:#ff3355"></i></div>`}
  ABIL.forEach(([name,cost],i)=>{const b=ab.children[i],c=P.cd['a'+(i+1)],txt=`${name}<small>${c>0?Math.ceil(c)+'s':i==2&&P.shield>0?'on':cost+' en'}</small>`;if(b.dataset.h!=txt)b.innerHTML=b.dataset.h=txt;b.classList.toggle('off',c>0||P.en<cost)})}
 </script><style>#map{position:fixed;right:12px;top:92px;width:140px;height:140px;border:2px solid #ffb22e;background:#10142ee0;z-index:3}
 #map.big{left:50%;top:50%;right:auto;transform:translate(-50%,-50%);width:min(90vw,82vh);height:min(90vw,82vh)}
@@ -278,8 +278,8 @@ addEventListener('pointerup',()=>{if(ac){ac.resume();return}const A=window.Audio
  const src=ac.createBufferSource(),f=ac.createBiquadFilter();vol=ac.createGain();src.buffer=b;src.loop=true;f.frequency.value=900;vol.gain.value=.02;src.connect(f).connect(vol).connect(ac.destination);src.start()});
 $('snd').onclick=()=>{mute=!mute;$('snd').textContent=mute?'Sound off':'Sound on'};
 const map=$('map'),mc=map.getContext('2d');map.onclick=()=>map.classList.toggle('big');addEventListener('keydown',e=>{if(e.code=='KeyM')map.classList.toggle('big')});
-function draw(){const k=1.55,X=x=>(163-x)*k+10,Y=z=>200-z*k*1.3,dot=(x,z,c,r=6)=>{mc.fillStyle=c;mc.beginPath();mc.arc(X(x),Y(z),r,0,7);mc.fill()};
- mc.clearRect(0,0,400,400);mc.fillStyle='#555a80';for(const s of solids)mc.fillRect(X(s.x+s.w/2),Y(s.z+s.d/2),s.w*k,s.d*k*1.3);
+function draw(){const k=1.55,X=x=>(163-x)*k+10,Y=z=>(140-z)*1.75+5,dot=(x,z,c,r=6)=>{mc.fillStyle=c;mc.beginPath();mc.arc(X(x),Y(z),r,0,7);mc.fill()};
+ mc.clearRect(0,0,400,400);mc.fillStyle='#555a80';for(const s of solids)mc.fillRect(X(s.x+s.w/2),Y(s.z+s.d/2),s.w*k,s.d*1.75);
  dot(20,-70,'#4a8dff',9);for(const s of SIDE)if(!s.done)dot(...s.at,'#ffd23f');for(const s of sparks)if(s.visible&&s.position.distanceTo(pos)<35)dot(s.position.x,s.position.z,'#7ff6ff',4);
  if(ev)dot(ev.x,ev.z,'#ff3355',9);if(beacon.visible)dot(beacon.position.x,beacon.position.z,'#ffb22e',9);
  mc.save();mc.translate(X(pos.x),Y(pos.z));mc.rotate(-P.yaw);mc.fillStyle='#fff';mc.beginPath();mc.moveTo(0,-13);mc.lineTo(8,9);mc.lineTo(-8,9);mc.fill();mc.restore()}
@@ -294,10 +294,69 @@ function world(dt){clock+=dt;const sunny=Math.sin(clock/240*Math.PI*2)*.5+.5,wet
  for(const c of cars)c.g.visible=c.g.position.distanceTo(pos)<100;
  for(const c of police){const e=enemies.find(e=>e.g.position.distanceTo(c.home)<22),to=(e?e.g.position:c.home).clone().sub(c.g.position),l=to.length();c.cd-=dt;
   if(l>(e?2:.3)){c.g.position.addScaledVector(to,3*dt/l);c.g.rotation.y=Math.atan2(to.x,to.z);walk(c.g,t*8,.6)}else if(e&&e.crime&&c.cd<0){c.cd=1.5;e.hp=Math.max(1,e.hp-6)}}
- evT-=dt;if(!ev&&evT<0&&step!=1&&step!=6){const[name,n]=KINDS[Math.random()*5|0],far=SPOTS.filter(s=>Math.hypot(s[0]-pos.x,s[1]-pos.z)>30);crime(name,n,...far[Math.random()*far.length|0])}
+ evT-=dt;if(!camp&&!ev&&evT<0&&step!=1&&step!=6){const[name,n]=KINDS[Math.random()*5|0],far=SPOTS.filter(s=>Math.hypot(s[0]-pos.x,s[1]-pos.z)>30);crime(name,n,...far[Math.random()*far.length|0])}
  if(ev&&!ev.list.some(e=>enemies.includes(e))){gain(ev.side?150:60);solved++;say(`${ev.name} resolved. ${ev.side?'+150':'+60'} XP.`);if(ev.side){ev.side.done=true;ev.side.m.visible=false;if(SIDE.every(s=>s.done)){P.pts+=2;say('All side missions done. Two bonus upgrades.')}}if(ev.victim)S.remove(ev.victim);ev=null;evT=25}
  for(const s of sparks){if(!s.visible)continue;s.rotation.y+=2*dt;if(s.position.distanceTo(pos.clone().add(V(0,1,0)))<2){s.visible=false;got++;gain(40);tone(880,.4,'triangle',.15);if(got%3==0)P.pts++;say(`Storm spark ${got}/12.${got%3==0?' Upgrade unlocked.':''}`)}}
  const s=SIDE.find(s=>!s.done&&!s.active&&s.g.position.distanceTo(pos)<4);for(const q of SIDE)q.m.rotation.y+=2*dt;
  const text=s?`${s.n}: press ${touch?'Use':'E'} to help`:ev?`${ev.name} (${ev.list.filter(e=>enemies.includes(e)).length} left)`:`Sparks ${got}/12, crimes stopped ${solved}`;$('ev').hidden=false;if($('ev').textContent!=text)$('ev').textContent=text;
  mapT-=dt;if(mapT<0){mapT=.1;draw()}}
+</script><style>#cs{position:fixed;inset:0;z-index:6;border-top:9vh solid #000;border-bottom:9vh solid #000;display:flex;align-items:flex-end;justify-content:center}
+#cs[hidden],#bb[hidden]{display:none}#cs .p{position:static;margin:12px;width:min(560px,90vw);font-size:15px}#cs b{color:#ffb22e;display:block}
+#bb{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);width:min(420px,60vw);z-index:2;text-align:center}.touch #bb{bottom:auto;top:116px}</style>
+<div id="cs" hidden></div><div class="p" id="bb" hidden></div>
+<script>
+box(248,1,54,0x4f6b46,40,-.5,111,S,false);box(248,.05,8,0x33323f,40,.03,88,S,false);
+function wall(x,z,w,d){box(w,4,d,0x3b3f55,x,2,z);solids.push({x,z,w,d,h:4})}
+for(const x of[-40,30,100,148]){wall(x,123,27,1);wall(x-13,110,1,26);wall(x+13,110,1,26);wall(x-9,97,9,1);wall(x+9,97,9,1);box(22,.06,22,0x20243a,x,.04,110,S,false);box(8,.4,.4,0x7ff6ff,x,3.6,122.3)}
+const W='Warden',C='Control';
+const CAMP=[
+{n:'City Under Attack',at:[0,-20],in:[[C,'Armed gang on the north road. Civilians are trapped.'],[W,'On it.']],st:[{t:'Stop the attackers',foes:'ggg',at:[0,5]},{t:'Stop the second wave',foes:'gggb',at:[0,25]}],out:[['Thug','You cannot stop the Ring. They already have the scientists.']]},
+{n:'The Missing Scientists',at:[-40,88],in:[[C,'Three researchers vanished. Their last signal came from this lab.']],st:[{t:'Defeat the guards',foes:'ggggs',at:[-40,110]},{t:'Free the scientists (Use)',use:[[-48,118],[-40,119],[-32,118]]}],out:[['Dr. Meera','They made us build a charge serum. For soldiers.'],[W,'Where did they take the samples?'],['Dr. Meera','Below the old depot.']]},
+{n:'Underground Network',at:[30,88],in:[[W,'The depot entrance. Patrols everywhere.']],st:[{t:'Clear the patrols',foes:'ggbgs',at:[30,108]},{t:'Hack the hidden door (Use)',use:[[30,120]]},{t:'Hold off the reinforcements',foes:'bbsg',at:[30,110]}],out:[[C,'That door hides a map. It marks a site called Project Serpent.']]},
+{n:'Project Serpent',at:[100,88],in:[[W,'Growth tanks. They are experimenting on people.']],st:[{t:'Defeat the Charged soldiers',foes:'sssb',at:[100,110]},{t:'Shut down the three tanks (Use)',use:[[91,118],[100,120],[109,118]]},{t:'Destroy the prototypes',foes:'sbsb',at:[100,110]}],out:[['Recording','Subject One remains our finest result. He calls himself Warden.'],[W,'What?']]},
+{n:'The Mastermind',at:[148,88],in:[['Dr. Ira Sen','Welcome home. Your storm was made in my laboratory.'],[W,'You took people to repeat it.'],['Dr. Ira Sen','My barrier says you will not stop me.'],[C,'Coil can break that barrier. Jump her shockwaves.']],st:[{t:'Defeat Dr. Ira Sen',foes:'A',at:[148,112]}],out:[['Dr. Ira Sen','I was only the second chair. The Ring has a founder.'],['Dr. Ira Sen','He is the one who raised you.'],[C,'...Warden, I can explain.'],[W,'Chapter three starts with you, Control.']]}];
+var camp=null;let done=[];
+try{const s=JSON.parse(localStorage.getItem('mw-save'));if(s){done=s.done;Object.assign(P,s.p);P.hp=P.max}}catch(e){}
+function save(){try{localStorage.setItem('mw-save',JSON.stringify({done,p:{xp:P.xp,lv:P.lv,pts:P.pts,max:P.max,dmg:P.dmg}}))}catch(e){}}
+const marks=CAMP.map((m,i)=>marker(0xc45cff,m.at[0],3.5,m.at[1])),props=[];
+function scene(lines,focus,after){let i=0;const cs=$('cs');playing=false;document.exitPointerLock?.();for(const k in keys)keys[k]=false;
+ window.cine=n=>{cam.position.set(focus[0]+Math.sin(n/2500)*11,6,focus[1]+Math.cos(n/2500)*11);cam.lookAt(focus[0],1.5,focus[1])};
+ const show=()=>cs.innerHTML=`<div class="p"><b>${lines[i][0]}</b>${lines[i][1]}<small style="float:right">Tap or Enter</small></div>`;
+ window.advance=()=>{if(++i<lines.length)return show();cs.hidden=true;window.cine=window.advance=null;playing=true;after()};cs.hidden=false;show()}
+$('cs').onclick=()=>window.advance?.();addEventListener('keydown',e=>{if(e.code=='Enter'&&!e.repeat){e.preventDefault();window.advance?.()}});
+function stage(){const s=camp.m.st[camp.s];if(s.foes)camp.list=[...s.foes].map((f,i)=>{enemy(s.at[0]+Math.cos(i*1.9)*5,s.at[1]+Math.sin(i*1.9)*5,f=='A');const e=enemies[enemies.length-1];e.crime=true;e.kind=f;
+  if(f=='b'){e.hp=e.max=130;e.g.scale.setScalar(1.3)}if(f=='s'){e.hp=e.max=85;box(.8,.2,.5,0x7ff6ff,0,1.6,0,e.g)}
+  if(f=='A'){e.hp=e.max=900;e.name='Dr. Ira Sen';e.arch=true;e.atk=3;e.n=0;e.broke=0;box(.9,.5,.55,0xc45cff,0,1.3,0,e.g);e.aura=new THREE.Mesh(new THREE.TorusGeometry(1,.08,5,20),glow(0xc45cff));e.aura.position.y=1.2;e.g.add(e.aura)}return e});
+ else camp.list=[];
+ for(const[x,z]of s.use||[]){const g=person(0xffffff,0x446688);g.position.set(x,0,z);props.push(g)}}
+function start(i){const m=CAMP[i];if(ev){for(const e of ev.list){S.remove(e.g);const k=enemies.indexOf(e);if(k>=0)enemies.splice(k,1)}if(ev.victim)S.remove(ev.victim);if(ev.side)ev.side.active=false;ev=null}
+ scene(m.in,m.at,()=>{camp={i,m,s:0,list:[]};P.hp=P.max;P.en=100;stage()})}
+const use2=interact;interact=()=>{if(camp){const k=props.findIndex(g=>g.position.distanceTo(pos)<4);if(k>=0){S.remove(props[k]);props.splice(k,1);ring(pos,3,0x7ff6ff);return}return use2()}
+ const i=CAMP.findIndex((m,i)=>i<=done.length&&marks[i].position.distanceTo(pos)<6);i>=0?start(i):use2()};
+const hit2=hurtE;hurtE=(e,n)=>{if(e.arch&&e.broke<=0)n*=.35;hit2(e,n)};
+const cast2=cast;cast=n=>{const e=n==1&&pick(20),en=P.en;cast2(n);if(e&&e.arch&&P.en<en){e.broke=6;say('Barrier broken. Hit her now.')}};
+const zones=[];
+function strikeZone(x,z,r,delay,dmg,low){const m=new THREE.Mesh(new THREE.TorusGeometry(r,.15,5,30),glow(0xff3355));m.rotation.x=Math.PI/2;m.position.set(x,.3,z);S.add(m);zones.push({m,x,z,r,t:delay,dmg,low})}
+function hurtP(n){if(P.dodge<=0){P.hp-=n*(P.shield>0?.25:1);P.hurt=0}}
+function campaign(dt){
+ marks.forEach((m,i)=>{m.visible=!camp&&i<=done.length;m.rotation.y+=2*dt;m.material.color.set(done.includes(i)?0x4fe08a:0xc45cff)});
+ const near=!camp&&CAMP.findIndex((m,i)=>i<=done.length&&marks[i].position.distanceTo(pos)<6);
+ if(near!==false&&near>=0){$('ev').textContent=`Mission ${near+1}: ${CAMP[near].n}. Press ${document.body.classList.contains('touch')?'Use':'E'}`}
+ for(let i=zones.length;i--;){const z=zones[i];z.t-=dt;if(z.t<=0){ring(V(z.x,0,z.z),z.r,0xff3355);if(Math.hypot(pos.x-z.x,pos.z-z.z)<z.r&&!(z.low&&pos.y>1))hurtP(z.dmg);S.remove(z.m);zones.splice(i,1)}}
+ $('bb').hidden=true;if(!camp)return;
+ for(const e of camp.list){if(!enemies.includes(e))continue;const p=e.g.position,d=p.distanceTo(pos);
+  if(d>=24&&!e.arch){const a=t*.6+e.home.x;slide(p,Math.cos(a)*1.5*dt,Math.sin(a)*1.5*dt);walk(e.g,t*5,.5)}
+  if(e.kind=='s'&&e.stun<=0&&d<16&&d>3){e.zap=(e.zap??2)-dt;if(e.zap<0){e.zap=3.5;strikeZone(pos.x,pos.z,1.6,.8,10)}}
+  if(e.arch){e.broke-=dt;e.aura.visible=e.broke<=0;e.aura.rotation.x+=4*dt;
+   $('bb').hidden=false;$('bb').innerHTML=`Dr. Ira Sen${e.broke>0?' (barrier down)':''}<div class="bar"><i style="width:${100*e.hp/e.max}%;background:#c45cff"></i></div>`;
+   e.atk-=dt;if(e.atk<0&&e.stun<=0&&d<30){const a=e.n++%3;e.atk=e.hp<e.max/2?2.5:3.8;
+    if(a==0)strikeZone(p.x,p.z,8,1.1,22,true);
+    if(a==1)for(let i=0;i<3;i++)strikeZone(pos.x+(i?rnd(-4,4):0),pos.z+(i?rnd(-4,4):0),2,.9+i*.3,15);
+    if(a==2){const to=pos.clone().sub(p).setY(0);shove(e,to.x,to.z,.5);strikeZone(pos.x,pos.z,3,.6,18)}}
+   if(e.hp<e.max*.5&&!e.called){e.called=true;for(const x of[-8,8]){enemy(148+x,116);const g=enemies[enemies.length-1];g.crime=true;camp.list.push(g)}say('Dr. Ira Sen: Guards, to me!')}}}
+ const s=camp.m.st[camp.s],left=camp.list.filter(e=>enemies.includes(e)),goal=left[0]?left[0].g.position:props[0]?.position;
+ $('ob').textContent=`Mission ${camp.i+1}: ${s.t}${left.length?` (${left.length})`:''}`;if(goal){beacon.visible=true;beacon.position.set(goal.x,20,goal.z)}
+ if(!left.length&&!props.length){if(++camp.s<camp.m.st.length)stage();else{const c=camp;camp=null;
+  scene(c.m.out,c.m.at,()=>{const first=!done.includes(c.i);if(first){done.push(c.i);P.pts++}gain(first?200:50);save();say(`Mission complete. +${first?'200 XP and an upgrade':'50 XP'}.${c.i==4?' Chapter complete.':''}`)})}}}
+const world2=world;world=dt=>{world2(dt);campaign(dt)};
 </script></body></html>
