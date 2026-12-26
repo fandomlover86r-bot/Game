@@ -292,7 +292,7 @@ function draw(){const k=1.55,X=x=>(163-x)*k+10,Y=z=>(140-z)*1.75+5,dot=(x,z,c,r=
  mc.save();mc.translate(X(pos.x),Y(pos.z));mc.rotate(-P.yaw);mc.fillStyle='#fff';mc.beginPath();mc.moveTo(0,-13);mc.lineTo(8,9);mc.lineTo(-8,9);mc.fill();mc.restore()}
 const touch=document.body.classList.contains('touch');if(touch)R.setPixelRatio(1);
 let mapT=0;
-function world(dt){clock+=dt;const sunny=Math.sin(clock/240*Math.PI*2)*.5+.5,wet=clock%150>100;
+function world(dt){clock+=dt;const sunny=Math.sin(clock/1440*Math.PI*2)*.5+.5,wet=!!window.WET;
  S.background.copy(night).lerp(sunny>.5?day:dusk,Math.min(1,sunny*1.6));S.fog.color.copy(S.background);hemi.intensity=.35+.45*sunny;sun.intensity=.15+.7*sunny;
  rain.visible=wet;rain.position.set(pos.x,0,pos.z);if(wet){for(let i=1;i<1500;i+=3){arr[i]-=30*dt;if(arr[i]<0)arr[i]=25}rn.attributes.position.needsUpdate=true}
  if(vol)vol.gain.value=mute?0:wet?.07:.015;horn-=dt;if(horn<0){horn=rnd(4,11);tone(rnd(300,420),.25,'square',.03);if(wet&&Math.random()<.3)tone(55,1.5,'sawtooth',.12)}
@@ -528,7 +528,7 @@ const use4=interact;interact=()=>{const near=g=>g.position.distanceTo(pos)<4;
  const before=camp||tm||lines.length;const p=peds.find(p=>p.g.visible&&near(p.g));
  if(p&&!before){const o=live[0];say(o?`Civilian: ${o.title} near ${TN[terr(o.x,o.z)][0]}. Please hurry.`:G.rep>30?'Civilian: The city feels safer with you, Varhaan.':'Civilian: Gangs come out more after dark.')}use4()};
 const camp4=campaign;campaign=dt=>{camp4(dt);
- dark=Math.sin(clock/240*Math.PI*2)*.5+.5<.4;outage-=dt;flick-=dt;cheer-=dt;
+ dark=Math.sin(clock/1440*Math.PI*2)*.5+.5<.4;outage-=dt;flick-=dt;cheer-=dt;
  const story=camp||tm;if(story){for(const o of[...live]){live.splice(live.indexOf(o),1);clearEv(o)}}
  else if((lwT-=dt)<0){lwT=dark?18:35;const free=TYPES.map((_,i)=>i).filter(i=>!(cool8[TYPES[i][0]]>0));if(live.length<(dark?2:1)+(Math.random()<.3)&&live.length<2&&free.length)spawnEvent(free[Math.random()*free.length|0])}
  for(const k in cool8)cool8[k]-=dt;
@@ -1302,5 +1302,54 @@ b('GO FULL SCREEN',full);b('PLAY UPRIGHT',()=>{skip=true;show()});
 document.body.append(tip);
 function show(){tip.style.display=!skip&&innerHeight>innerWidth?'flex':'none'}
 show();addEventListener('resize',show);
+})();
+</script><script>
+/* PHASE 6: sky, 24-minute day, independent weather */
+(()=>{
+const col=h=>new THREE.Color(h);
+const U={top:{value:col(0)},hor:{value:col(0)},sd:{value:new THREE.Vector3()},cover:{value:.2},t:{value:0},night:{value:0},flash:{value:0}};
+const sky=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.ShaderMaterial({uniforms:U,side:THREE.BackSide,depthWrite:false,depthTest:false,
+vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+fragmentShader:`uniform vec3 top,hor,sd;uniform float cover,t,night,flash;varying vec3 v;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+void main(){vec3 d=normalize(v);float y=max(d.y,0.);vec3 c=mix(hor,top,pow(y,.55));
+vec2 s=vec2(atan(d.z,d.x)*60.,y*90.);c+=step(.985,h(floor(s)))*step(length(fract(s)-.5),.22)*night*(1.-cover)*.9;
+float a=dot(d,sd),m=dot(d,-sd);c+=vec3(1.,.85,.55)*(smoothstep(.9985,.9990,a)+pow(max(a,0.),60.)*.35)*(1.-cover*.8);
+c+=vec3(.85,.9,1.)*(smoothstep(.99895,.9992,m)+pow(max(m,0.),200.)*.2)*night*(1.-cover*.7);
+vec2 q=d.xz/(y+.18)*2.2+t*.015;float f=n(q)*.55+n(q*2.3)*.3+n(q*5.1)*.15;
+float k=smoothstep(1.-cover*.85,1.25-cover*.85,f)*smoothstep(0.,.12,y);
+vec3 cc=mix(hor*1.25+.08,vec3(.16,.19,.27),max(night*.6,smoothstep(.7,1.,cover)));c=mix(c,cc*(.85+.3*f),k);
+gl_FragColor=vec4(c+flash,1.);}`}));
+sky.renderOrder=-10;sky.frustumCulled=false;S.add(sky);
+/* colours through the day: [top, horizon] */
+const P0={night:[col(0x050a1c),col(0x17244a)],day:[col(0x2f78d0),col(0xa9d4f2)],gold:[col(0x3b3f78),col(0xff9a52)]};
+const top=col(0),hor=col(0),grey=col(0x5b6478);
+const NAMES=['Clear','Cloudy','Light rain','Heavy rain'],COVER=[.2,.65,.82,.98];
+let w=0,left=150,fogBase=S.fog.far,fogSet=S.fog.far,bolt=6;
+const setW=n=>{w=n;left=140+Math.random()*120};
+if(clock<1)clock=180;
+const tag=document.createElement('div');tag.style.cssText='position:fixed;left:50%;bottom:2px;transform:translateX(-50%);z-index:3;display:flex;gap:6px';
+const chip=f=>{const b=document.createElement('button');b.style.cssText='background:#0b1730cc;color:#dff8ff;border:1px solid #38bdf8;border-radius:8px;font:bold 11px sans-serif;padding:3px 8px';b.onclick=f;tag.append(b);return b};
+const tb=chip(()=>clock+=180),wb=chip(()=>setW((w+1)%4));document.body.append(tag);
+const base=world;world=dt=>{base(dt);
+ if((left-=dt)<0){const r=Math.random();setW(r<.4?0:r<.65?1:r<.85?2:3)}
+ const ph=(clock/1440)%1,a=ph*Math.PI*2,el=Math.sin(a),sunny=el*.5+.5;
+ const day=Math.max(0,Math.min(1,(el+.05)*3)),gold=Math.max(0,1-Math.abs(el)*3.2),night=1-day,c=U.cover.value+=(COVER[w]-U.cover.value)*Math.min(1,dt*.5);
+ top.copy(P0.night[0]).lerp(P0.day[0],day).lerp(P0.gold[0],gold*.7);hor.copy(P0.night[1]).lerp(P0.day[1],day).lerp(P0.gold[1],gold);
+ const dull=Math.max(0,c-.4)*1.3*(.3+day*.7);top.lerp(grey,dull);hor.lerp(grey,dull*.8);
+ U.top.value.copy(top);U.hor.value.copy(hor);U.night.value=night;U.t.value+=dt;
+ U.sd.value.set(Math.cos(a)*.85,el,.45).normalize();
+ sky.position.copy(cam.position);sky.scale.setScalar(cam.far*.9);
+ S.background.copy(hor);S.fog.color.copy(hor);
+ sun.position.copy(U.sd.value).multiplyScalar(el>0?80:-80);sun.position.y=Math.max(25,sun.position.y);
+ sun.color.setHex(night>.5?0x8fb0ff:gold>.4?0xffb066:0xfff2dc);
+ sun.intensity=(.15+.75*sunny)*(1-Math.max(0,c-.5)*.5);
+ const h=S.children.find(o=>o.isHemisphereLight);h.intensity=.5+.3*sunny;
+ if(S.fog.far!==fogSet)fogBase=S.fog.far;S.fog.far=fogSet=fogBase*[1,.95,.82,.68][w];
+ window.WET=w>1;rain.geometry.setDrawRange(0,w==3?1e4:200);
+ U.flash.value=Math.max(0,U.flash.value-dt*2);
+ if(w==3&&(bolt-=dt)<0){bolt=5+Math.random()*9;U.flash.value=.5;tone(48,1.4,'sawtooth',.12)}
+ const hr=(6+ph*24)%24;tb.textContent=`🕒 ${String(hr|0).padStart(2,'0')}:${String((hr%1*60)|0).padStart(2,'0')} ›`;wb.textContent=NAMES[w]+' ›'};
 })();
 </script></body></html>
